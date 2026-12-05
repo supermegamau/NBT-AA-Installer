@@ -62,6 +62,7 @@ private:
     bool Fail(const std::string& text);  // always false, so a step can `return Fail(...)`
     bool Finish(bool ok, const std::string& what);
 
+    static constexpr uint8_t kHandshakeAttempts = 3;  // libssh2's Windows (CNG) key exchange fails now and then (2 in 6 seen); the car's sshd never did
     static constexpr const char* kPluginDir = "/opt/hmi/ID5/data/ro/Plugins/NbtAad";
     static constexpr const char* kOldPluginDir = "/opt/aa/NbtAad.old";  // outside Plugins/, or iDrive may load it as a second app
     static constexpr int32_t kPfRulesNotLoadedYet = 9;  // pf_aa --check: pf.conf is right, the running filter reads it at reboot

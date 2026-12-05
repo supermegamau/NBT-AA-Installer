@@ -2,6 +2,8 @@
 // Required Notice: Copyright (c) 2026 supermegamau - NBT-AA-Installer
 #include "SettingsCatalog.h"
 
+#include "PackageFiles.h"
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -136,7 +138,9 @@ bool SettingsCatalog::LoadText(const std::string& json, std::string& error)
     try
     {
         const nlohmann::json root = nlohmann::json::parse(json);
-        mMaxSettings = static_cast<uint8_t>(root.value("maxSettings", 15));
+        mMaxSettings = static_cast<uint8_t>(root.value("maxSettings", 63));
+        mLegacyMaxSettings = static_cast<uint8_t>(root.value("legacyMaxSettings", static_cast<int32_t>(mMaxSettings)));
+        mLegacyBefore = root.value("legacyBefore", std::string());
         mMaxLineLength = static_cast<uint16_t>(root.value("maxLineLength", 159));
         if (root.contains("releases"))
         {
@@ -166,6 +170,7 @@ bool SettingsCatalog::LoadText(const std::string& json, std::string& error)
             setting.offLabel = item.value("offLabel", setting.offLabel);
             setting.idriveOption = item.value("idriveOption", std::string());
             setting.flagFile = item.value("flagFile", std::string());
+            setting.flagUnticked = item.value("flagUnticked", false);
             setting.type = TypeOf(item.value("type", std::string("text")));
             setting.min = Limit(item, "min");
             setting.max = Limit(item, "max");
@@ -186,6 +191,17 @@ bool SettingsCatalog::LoadText(const std::string& json, std::string& error)
         error = std::string("settings.json: ") + problem.what();
         return false;
     }
+}
+
+uint8_t SettingsCatalog::MaxSettingsFor(const std::string& version) const
+{
+    if (mLegacyBefore.empty())
+    {
+        return mMaxSettings;
+    }
+    // No readable version means a build older than the version tag itself (v1.9.68), so certainly an old limit.
+    const NbtVersion found = NbtVersion::Find(version);
+    return found.valid && found.Compare(NbtVersion::Find(mLegacyBefore)) >= 0 ? mMaxSettings : mLegacyMaxSettings;
 }
 
 const SettingDef* SettingsCatalog::Find(const std::string& key) const

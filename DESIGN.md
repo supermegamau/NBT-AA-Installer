@@ -405,7 +405,9 @@ local version with the car's.
 {
   "schemaVersion": 1,
   "notice": "Setting descriptions adapted from NBT-AAD. Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)",
-  "maxSettings": 15,
+  "maxSettings": 63,
+  "legacyMaxSettings": 15,
+  "legacyBefore": "v1.9.122",
   "maxLineLength": 159,
   "releases": {
     "repo": "Sq00ky/Supra-iDrive6-Android-Auto",
@@ -437,10 +439,13 @@ local version with the car's.
 |---|---|
 | `type` | `bool`, `select`, `int`, `decimal`, `hex`, `text` (with `min`/`max`/`values` where they apply) |
 | `unset` | Text for the "Default" choice, which **removes the line**. There's no default-value field: the tool never writes defaults. |
-| `appOnly` | Read only by the iDrive app, which reads the whole file. Written at the **end** of the file and **not counted** toward the 15. |
+| `appOnly` | Read only by the iDrive app, which reads the whole file. Written at the **end** of the file and **not counted** toward the limit. |
+| `idriveOption`, `flagFile` | The iDrive checkbox the line overrides and its flag file in the data dir, for "iDrive: ticked" |
+| `flagUnticked` | The flag file exists while the box is **unticked** (only `hud-ascii`); the other inverted boxes have files named for the ticked state |
 | `advanced` | Hidden until "show advanced" is ticked |
 | `secret` | Value masked in logs and diffs (`NBT_WFD_PASS`, `NBT_WFD_OWN_PASS`) |
 | `maxSettings`, `maxLineLength` | In the data so a future plugin with other limits needs no rebuild |
+| `legacyMaxSettings`, `legacyBefore` | The limit of NBT-AAD versions older than `legacyBefore` (15 before v1.9.122) |
 | `releases` | The From GitHub source: repo, asset names, and the stable rule (tag regex, name markers) ([section 7.1](#71-from-github)) |
 
 **App-only settings** (read by the iDrive app, not the daemon): `NBT_MENU_RETURN`, `NBT_AA_CAMERA_CTX`,
@@ -455,9 +460,9 @@ files in the data dir):
 |---|---|---|
 | `NBT_KOMBI_NAV` | Show navigation in HUD/gauge cluster | `kombi-nav` |
 | `NBT_KOMBI_NAV_APPROACH` (+ `NBT_KOMBI_NAV_APPROACH_MI`) | Show directions at any distance | `kombi-nav-anydist` |
-| `NBT_CLUSTER` | HUD profiles (G Series/Supra J29 / F-series 6WA; the daemon rejects 6WB) | `cluster` (holds the word); **missing from manifest.json** |
+| `NBT_CLUSTER` | HUD profiles (J29, 6WA, 6WA F15, 6WA F30; the daemon rejects 6WB) | `cluster` (holds the word); **missing from manifest.json** |
 | `NBT_KOMBI_MEDIA` | Song title in gauge cluster | `kombi-media` |
-| `NBT_HUD_CYRILLIC` | Cyrillic street names in HUD | `hud-cyrillic` |
+| `NBT_HUD_UNICODE` | Extended character set in HUD (**file means unticked**: `flagUnticked`) | `hud-ascii` |
 | `NBT_NO_LOG` | Disable logging (performance test) | `no-log` |
 | `NBT_SPEECH_BT` | Prompts on car radio (BT, beta) | `speech-bt` |
 | `NBT_SPEECH_OWN_CHANNEL` | Nav prompts mixed into Music (**inverted**: ticked = mixed, i.e. `0`) | `nav-prompt-mix` |
@@ -466,10 +471,13 @@ files in the data dir):
 | `NBT_PHONE_GPS` | Use Phone GPS | `phone-gps` |
 | `NBT_ALT_WIFI` | Use WiFi Direct Network (own password) | `wifi-direct` |
 | `NBT_AUDIO_MODE` (+ `NBT_AUDIO_BT`) | Use Native Audio instead of Bluetooth | `native-audio` |
-| `NBT_LCI_MEDIA` | Native Functionality Media Controls Restore (beta) | `lci-media` |
+| `NBT_LCI_MEDIA` | Native Functionality Media Controls Restore (beta; forced on with native audio, row hidden then) | `lci-media` |
+| `NBT_BROWSER_ENT` | Disable Entertainment audio source (**inverted**: ticked = browser source, i.e. `0`) | `no-browser-ent` |
+| `NBT_RADIO_TILE` | Show iDrive radio in Android Auto | `radio-tile` |
 | `NBT_CP_COMPAT` (+ `NBT_CP_YIELD`, `NBT_CP_PURGE`, `NBT_CP_WINGRP`) | CarPlay compatibility | `carplay-compat` |
 
-Updated 2026-11-24 to NBT-AAD v1.9.119-hudprofiles (`origin/main` cd1d9f8).
+Updated 2026-12-05 to NBT-AAD v1.9.129 (`origin/main` 4ba42ec). `NBT_HUD_CYRILLIC` is env-only now (Advanced): the
+`hud-cyrillic` box is gone, but the daemon still reads the line to keep Cyrillic when the HUD is ASCII-only.
 
 Checkboxes with no `.env` equivalent, which are not shown: Start automatically, Save logs to USB, MENU key opens iDrive,
 Show driving mode changes, Show iDrive warnings. The tool can still read their flag files to show "iDrive: on" next to
@@ -478,6 +486,10 @@ the matching setting.
 ## 9. `nbt-aad.env` rules
 
 ### How the car reads it (`milestone-7/rhmiapp/nbt_aad_app.cpp:539-555`)
+- **Since NBT-AAD v1.9.122 (rhmiapp-99) the iDrive app passes the first 63** `NAME=value` lines (`envbuf[64][160]`,
+  `rhmiapp/nbt_aad_app.cpp:738`, also the legacy plugin; commit 55340b8). The installer takes the limit from the
+  version that will read the file (`SettingsCatalog::MaxSettingsFor`: the car's version while editing, the version
+  being sent at Send to car; no readable version = the old limit). Before that version:
 - The iDrive app passes the **first 15** `NAME=value` lines to the daemon. The array is `envbuf[16][160]` and slot 0 is
   `PATH`. Anything after the 15th is **silently ignored**. This is a buffer chosen by the plugin's author, not a QNX
   limit; a future plugin may raise it.
@@ -498,7 +510,7 @@ the matching setting.
 - Changes apply at the next **Start/Restart** of Android Auto in iDrive. No reboot needed.
 - On/off values accepted: `1/on/yes/true`, `0/off/no/false`. Anything else falls back to the default for most settings;
   number settings with a range are clamped.
-- `pf_aa --install` adds `NBT_KEEP_PF=1` (required for the firewall rule; it counts toward the 15). Keep it at the top.
+- `pf_aa --install` adds `NBT_KEEP_PF=1` (required for the firewall rule; it counts toward the limit). Keep it at the top.
 - The Check app's `EnvReport` class implements these reading rules and its findings; reuse it as the base for
   `EnvFile`.
 
@@ -515,13 +527,13 @@ the matching setting.
   settings override the iDrive options.
   - Unlocking writes nothing by itself.
   - **Unticking comments out** this tab's lines with `#~off` instead of deleting them; ticking again restores them.
-  - Before restoring: recheck the 15-limit, ask which line to keep if an active line for the same key exists (never two),
+  - Before restoring: recheck the settings limit, ask which line to keep if an active line for the same key exists (never two),
     and show the warning popup again.
   - If the file already has override lines when it's loaded, the tab opens already unlocked, with a notice.
 - **File tab**: the raw file text, editable. **The file text is what counts; the other tabs are a view of it.**
   - A control rewrites only its own line, and only when the user uses that control. Everything else keeps its exact
     text, order and comments.
-  - A key not in the JSON stays as typed, counts toward the 15, gets an ⓘ "not in settings list" marker, and changes no
+  - A key not in the JSON stays as typed, counts toward the limit, gets an ⓘ "not in settings list" marker, and changes no
     control.
   - **An invalid value**: the control shows ⚠ and the raw value (a checkbox goes to its in-between state). The tooltip
     says what the car does with it. **The file isn't changed** until the user clicks that control.
@@ -736,7 +748,7 @@ Still open:
   2. `uname -a` directly and through `on -f`, and `ls -ld /net/hu-omap/fs/sda0/opt/aa`
   3. daemon present (hand install / package install), size, executable
   4. the 5 plugin files and their sizes, and any extra files
-  5. the env file shown, with the 15/159 checks and the other findings
+  5. the env file shown, with the settings-limit and 159 checks and the other findings
   6. the flag files (iDrive checkboxes) in the data dir and hand-made ones in the app dir, other files in the data
      dir, and the cluster type
   7. whether the daemon is running (`pidin`, output not logged whole; not running is normal unless `autostart` is
@@ -756,7 +768,12 @@ Still open:
 
 ## 16. As built (2026-11-20)
 
-- **Settings list**: `data\settings.json` had 163 settings at first; since the 2026-11-24 update to NBT-AAD
+- **Settings list**: `data\settings.json` had 163 settings at first. Since the 2026-12-05 update to NBT-AAD v1.9.129 it
+  has 184 (Common 28, Features 27, iDrive overrides 22, Advanced 107): new `NBT_HUD_UNICODE`, `NBT_BROWSER_ENT`,
+  `NBT_RADIO_TILE`, `NBT_KOMBI_LIST` (+ `_SHOW_MS`, `_SHOW_ON_TRACK`), `NBT_KOMBI_BIDI`, `NBT_PF_AUTO`, `NBT_USB_LOG_KEEP`,
+  `NBT_USB_OFFER`, `NBT_WIFI_JOIN_WAIT_S`, `NBT_VIN`, `NBT_BROWSER_ENT_EP`, `NBT_BT_ADDR`, `NBT_MFL_WHEEL_FALLBACK` /
+  `_INVERT`, `NBT_HUD_STREET_MAX`; `NBT_HUD_CYRILLIC` moved to Advanced; `NBT_CLUSTER` gained `6wa-f15` / `6wa-f30`,
+  `NBT_KOMBI_NAV_APPROACH` gained `idrive` (the new default). Before that, since the 2026-11-24 update to NBT-AAD
   v1.9.119-hudprofiles it has 167 (Common 27, Features 24, iDrive overrides 20, Advanced 96). That update removed three
   settings that existed only in uncommitted local work (`NBT_SPEECH_OVER_MEDIA`, `NBT_PROMPT_PAUSE_MEDIA`,
   `NBT_PROMPT_RESUME_MS`), added `NBT_SPEECH_OWN_CHANNEL`, `NBT_GESTURE_SKIP`, `NBT_GESTURE_SNIFF`, `NBT_GESTURE_IF`,
@@ -787,6 +804,13 @@ Still open:
 - **One button to reach the car** (owner's decision, 2026-11-20): Find car and Connect were redundant, so Connect does
   both. It tries Host first (fast, and the only way to pick the proxy by hand); if that fails or Host is empty, it runs
   `CarFinder`, puts the address it found in Host, and connects there. Host now starts empty.
+- **63 settings since NBT-AAD v1.9.122** (2026-12-05 update): the limit is no longer one number. `settings.json` carries
+  `maxSettings` 63 plus `legacyMaxSettings` 15 / `legacyBefore` v1.9.122; the tabs' counter, refusals and File tab
+  markers use the connected car's version, Send to car checks against the version being sent, Write .env only against
+  the car's. A car with no readable version (builds before v1.9.68) gets 15.
+- **Handshake retry** (2026-11-28): libssh2's Windows (CNG) key exchange fails now and then ("Unable to exchange
+  encryption keys", 2 of 6 connects) while Windows OpenSSH never does against the same car, so Connect retries a failed
+  handshake up to 3 times with a fresh session.
 - **Version 0.1.0** (owner's request, 2026-11-20): `src/Version.h` holds it as macros (the only `#define` constants in
   the project, because `App.rc`'s VERSIONINFO needs the preprocessor) plus `kAppVersion` for C++.
 - **Untagged builds**: the `NBT-AAD-VERSION` tag exists only from v1.9.68 (2026-11-13). For an older `nbt-aad` the tool
@@ -821,7 +845,7 @@ Still open:
   the File tab (no separate `SettingsTab` / `IdriveTab` / `FileTab` classes), `CarShell` replaces `CarCommands`, and
   `Deployer` also does what `CarProbe` was meant to (Connect). `PackageSource` is the abstract base of `LocalSource`
   and `GitHubSource`.
-- **Tests** (`tests\NBT-AA-Installer.Tests.vcxproj`, 45 checks): env parsing, the 15 and 159 rules, where new lines go,
+- **Tests** (`tests\NBT-AA-Installer.Tests.vcxproj`, 56 checks): env parsing, the 63 / 15 and 159 rules (by version), where new lines go,
   `#~off`, duplicates, the diff with secrets masked, value checks, POSIX cksum, SHA-256, the version tag.
 - **Tested without a car**: the GitHub list (10 releases, `[stable]` marks match section 7.1), downloading v1.9.112 with
   size and SHA-256 checked, a nested `Releases.zip` inside a zip (the zip source was removed later), the File tab markers, the ⚠ on an invalid value, and

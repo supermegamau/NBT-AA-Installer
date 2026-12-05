@@ -37,8 +37,8 @@ SettingsBook::SettingsBook(wxWindow* parent, const SettingsCatalog& catalog) : w
     mCounter->SetFont(mCounter->GetFont().Bold());
     mAdvanced = new wxCheckBox(this, wxID_ANY, "Show advanced settings");
     mAdvanced->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) { Redraw(false); });
-    auto* note = new wxStaticText(this, wxID_ANY, wxString::Format("The car passes only the first %u settings in the file to Android Auto, and cuts lines over %u characters. Settings left on Default are not written to the file.", static_cast<uint32_t>(catalog.MaxSettings()), static_cast<uint32_t>(catalog.MaxLineLength())));
-    note->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
+    mNote = new wxStaticText(this, wxID_ANY, wxEmptyString);
+    mNote->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
     mStatus = new wxStaticText(this, wxID_ANY, wxEmptyString);
     mStatus->SetForegroundColour(wxColour(0xD9, 0x77, 0x06));
 
@@ -56,10 +56,11 @@ SettingsBook::SettingsBook(wxWindow* parent, const SettingsCatalog& catalog) : w
     top->Add(mAdvanced, wxSizerFlags().CenterVertical());
     auto* sizer = new wxBoxSizer(wxVERTICAL);
     sizer->Add(top, wxSizerFlags().Expand());
-    sizer->Add(note, wxSizerFlags().Border(wxTOP | wxBOTTOM, FromDIP(4)));
+    sizer->Add(mNote, wxSizerFlags().Border(wxTOP | wxBOTTOM, FromDIP(4)));
     sizer->Add(book, wxSizerFlags(1).Expand());
     sizer->Add(mStatus, wxSizerFlags().Border(wxTOP, FromDIP(4)));
     SetSizer(sizer);
+    SetMaxSettings(catalog.MaxSettings(), "NBT-AAD v1.9.122 and later");
     Load(std::string(), {});
 }
 
@@ -143,6 +144,13 @@ void SettingsBook::Load(const std::string& carText, const std::vector<std::strin
     mFile->EmptyUndoBuffer();
 }
 
+void SettingsBook::SetMaxSettings(uint8_t limit, const std::string& why)
+{
+    mEnv.SetMaxSettings(limit);
+    mNote->SetLabel(wxString::FromUTF8(std::format("{} passes the first {} settings in the file to Android Auto and cuts lines over {} characters. Settings left on Default are not written to the file.", why, limit, mCatalog.MaxLineLength())));
+    Redraw(false);
+}
+
 void SettingsBook::Flush()
 {
     if (mEditTimer.IsRunning())
@@ -190,7 +198,7 @@ bool SettingsBook::Apply(const std::string& key, const std::optional<std::string
     }
     else if (value && !mEnv.CanAdd(key))
     {
-        Report(std::format("Already {} settings the car reads: set another one back to Default first.", mCatalog.MaxSettings()));
+        Report(std::format("Already {} settings the car reads: set another one back to Default first.", mEnv.MaxSettings()));
         done = false;
     }
     else
@@ -272,7 +280,8 @@ void SettingsBook::Redraw(bool fileText)
     for (SettingControl* control : mControls)
     {
         const SettingDef& setting = control->Setting();
-        control->ShowValue(mEnv.Value(setting.key), mEnv.HasOff(setting.key), !setting.flagFile.empty() && std::find(mDataFiles.begin(), mDataFiles.end(), setting.flagFile) != mDataFiles.end());
+        const bool flagThere = !setting.flagFile.empty() && std::find(mDataFiles.begin(), mDataFiles.end(), setting.flagFile) != mDataFiles.end();
+        control->ShowValue(mEnv.Value(setting.key), mEnv.HasOff(setting.key), !setting.flagFile.empty() && flagThere != setting.flagUnticked);
         control->Enable(locked == mCatalog.Tabs().end() || setting.tab != locked->id || mUnlocked);
         control->Show(!setting.advanced || mAdvanced->IsChecked() || mEnv.Value(setting.key).has_value());  // a setting in the file is always shown
     }
@@ -282,8 +291,8 @@ void SettingsBook::Redraw(bool fileText)
         page->Layout();
     }
     const uint8_t used = mEnv.SlotsUsed();
-    mCounter->SetLabel(wxString::Format("Settings the car reads: %u / %u", static_cast<uint32_t>(used), static_cast<uint32_t>(mCatalog.MaxSettings())));
-    mCounter->SetForegroundColour(used > mCatalog.MaxSettings() ? wxColour(0xDC, 0x26, 0x26) : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
+    mCounter->SetLabel(wxString::Format("Settings the car reads: %u / %u", static_cast<uint32_t>(used), static_cast<uint32_t>(mEnv.MaxSettings())));
+    mCounter->SetForegroundColour(used > mEnv.MaxSettings() ? wxColour(0xDC, 0x26, 0x26) : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
     RedrawFileMarkers();
     Layout();
 }

@@ -28,6 +28,7 @@ public:
 
     void Load(const std::string& carText, const std::vector<std::string>& dataFiles);  // what Connect read
     void Flush();                                                                       // take in File tab typing that is still waiting
+    void SetMaxSettings(uint8_t limit, const std::string& why);                          // the connected car's NBT-AAD decides
     std::string Text() const { return mEnv.Text(); }
     bool Changed() const { return mEnv.Text() != mLoaded; }
     const EnvFile& Env() const { return mEnv; }
@@ -57,6 +58,7 @@ private:
     std::vector<wxScrolledWindow*> mPages;
     wxStaticText*                mCounter = nullptr;
     wxStaticText*                mStatus = nullptr;
+    wxStaticText*                mNote = nullptr;
     wxCheckBox*                  mAdvanced = nullptr;
     wxCheckBox*                  mUnlockBox = nullptr;
     wxStaticText*                mUnlockNote = nullptr;

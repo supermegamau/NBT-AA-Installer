@@ -43,9 +43,12 @@ struct EnvFinding
 class EnvFile
 {
 public:
-    explicit EnvFile(const SettingsCatalog& catalog) : mCatalog(catalog)
+    explicit EnvFile(const SettingsCatalog& catalog) : mCatalog(catalog), mMaxSettings(catalog.MaxSettings())
     {
     }
+
+    void SetMaxSettings(uint8_t limit) { mMaxSettings = limit; }      // the car's NBT-AAD decides: 15 before v1.9.122, 63 since
+    uint8_t MaxSettings() const { return mMaxSettings; }
 
     void SetText(const std::string& text);
     std::string Text() const;
@@ -53,14 +56,14 @@ public:
 
     std::optional<std::string> Value(const std::string& key) const;  // the first active line, as the daemon reads it
     bool HasOff(const std::string& key) const;
-    bool CanAdd(const std::string& key) const;                         // false when a new line would be past the 15th
+    bool CanAdd(const std::string& key) const;                         // false when a new line would be past the limit
     void Set(const std::string& key, const std::string& value);
     void Remove(const std::string& key);
     bool TurnOff(const std::string& key);                              // false when a marked line would pass 159 characters
     bool TurnOn(const std::string& key);                               // false when it would break the 15 or 159 rule
 
     uint8_t SlotsUsed() const;                                         // the last daemon setting's place among the setting lines
-    std::vector<std::string> IgnoredKeys() const;                      // daemon settings past the 15th
+    std::vector<std::string> IgnoredKeys() const;                      // daemon settings past the limit
     std::vector<uint16_t> LongLines() const;                           // 1-based numbers, for the message
     std::vector<EnvFinding> Findings() const;
 
@@ -74,5 +77,6 @@ private:
     bool IsDaemonSetting(const EnvLine& line) const;
 
     const SettingsCatalog& mCatalog;
+    uint8_t                mMaxSettings;
     std::vector<EnvLine>   mLines;
 };

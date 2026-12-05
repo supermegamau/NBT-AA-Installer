@@ -75,7 +75,7 @@ bool EnvFile::HasOff(const std::string& key) const
 bool EnvFile::CanAdd(const std::string& key) const
 {
     const int32_t off = FindOff(key);
-    return FindActive(key) >= 0 || mCatalog.IsAppOnly(key) || SlotAt(off >= 0 ? static_cast<size_t>(off) : InsertPosition(key)) <= mCatalog.MaxSettings();
+    return FindActive(key) >= 0 || mCatalog.IsAppOnly(key) || SlotAt(off >= 0 ? static_cast<size_t>(off) : InsertPosition(key)) <= mMaxSettings;
 }
 
 void EnvFile::Set(const std::string& key, const std::string& value)
@@ -128,7 +128,7 @@ bool EnvFile::TurnOff(const std::string& key)
 bool EnvFile::TurnOn(const std::string& key)
 {
     const int32_t off = FindOff(key);
-    if (off < 0 || FindActive(key) >= 0 || (!mCatalog.IsAppOnly(key) && SlotAt(static_cast<size_t>(off)) > mCatalog.MaxSettings()))
+    if (off < 0 || FindActive(key) >= 0 || (!mCatalog.IsAppOnly(key) && SlotAt(static_cast<size_t>(off)) > mMaxSettings))
     {
         return false;
     }
@@ -155,7 +155,7 @@ std::vector<std::string> EnvFile::IgnoredKeys() const
     for (const EnvLine& line : mLines)
     {
         slot += line.IsSetting() ? 1 : 0;
-        if (IsDaemonSetting(line) && slot > mCatalog.MaxSettings())
+        if (IsDaemonSetting(line) && slot > mMaxSettings)
         {
             ignored.push_back(Trim(line.Key()));
         }
@@ -217,9 +217,9 @@ std::vector<EnvFinding> EnvFile::Findings() const
         {
             findings.push_back(EnvFinding{ i, LogLevel::Warning, "duplicate: the car's readers disagree on which line wins" });
         }
-        if (IsDaemonSetting(line) && slot > mCatalog.MaxSettings())
+        if (IsDaemonSetting(line) && slot > mMaxSettings)
         {
-            findings.push_back(EnvFinding{ i, LogLevel::Warning, std::format("setting {}: past the {}th, ignored by the car", slot, mCatalog.MaxSettings()) });
+            findings.push_back(EnvFinding{ i, LogLevel::Warning, std::format("setting {}: past the first {}, ignored by the car", slot, mMaxSettings) });
         }
         if (!setting)
         {

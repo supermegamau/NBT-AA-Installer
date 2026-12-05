@@ -42,7 +42,8 @@ struct SettingDef
     std::optional<double>      min;
     std::optional<double>      max;
     uint16_t                   maxLength = 0;
-    bool                       appOnly = false;   // read by the iDrive app from the whole file: not one of the 15
+    bool                       appOnly = false;   // read by the iDrive app from the whole file: takes no daemon slot
+    bool                       flagUnticked = false;   // the flag file exists while the box is unticked (hud-ascii)
     bool                       advanced = false;
     bool                       secret = false;    // masked in logs and summaries
 
@@ -83,12 +84,15 @@ public:
     const SettingDef* Find(const std::string& key) const;
     bool IsAppOnly(const std::string& key) const;
     uint8_t MaxSettings() const { return mMaxSettings; }
+    uint8_t MaxSettingsFor(const std::string& version) const;  // the limit of that NBT-AAD version; no readable version = the old limit
     uint16_t MaxLineLength() const { return mMaxLineLength; }
 
 private:
     std::vector<TabDef>     mTabs;
     std::vector<SettingDef> mSettings;
     ReleaseRules            mReleases;
-    uint8_t                 mMaxSettings = 15;     // the iDrive app's envbuf: 16 slots, PATH takes one
+    uint8_t                 mMaxSettings = 63;     // the iDrive app's envbuf: 64 slots, PATH takes one (since v1.9.122)
+    uint8_t                 mLegacyMaxSettings = 15;  // before that: 16 slots, so cars not yet updated still stop at 15
+    std::string             mLegacyBefore;            // the first version with mMaxSettings; empty = no legacy limit
     uint16_t                mMaxLineLength = 159;  // fgets into 160 bytes
 };

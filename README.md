@@ -17,7 +17,8 @@ Android Auto for BMW / Toyota NBT Evo, iDrive 6 head units) over SSH, with no US
     `[stable]`.
   - **From this PC**: a folder, for example your own build.
 - **Edit `nbt-aad.env`** (NBT-AAD's settings) with checkboxes, lists and fields instead of a text editor, or edit the
-  raw file in a File tab. The tool keeps to the car's limits: at most 15 settings and 159 characters per line.
+  raw file in a File tab. The tool keeps to the car's limits: at most 63 settings (15 with NBT-AAD older than
+  v1.9.122) and 159 characters per line.
 - **Find the car** on the ENET cable, so you don't need to know its address.
 - **Log every step** to the window and to a file, so a failed install can be understood and undone.
 
@@ -54,8 +55,10 @@ logs** (copies NBT-AAD's logs from the car into the `logs` folder).
 
 ### Rules the settings tabs follow
 
-- **15 settings at most.** The car passes only the first 15 settings lines to Android Auto and ignores the rest. The
-  tabs show a counter and won't add a 16th. If the file already has more, **Send to car** warns and asks before sending.
+- **63 settings at most, or 15 on older cars.** NBT-AAD v1.9.122 and later pass the first 63 settings lines to Android
+  Auto; older versions only 15. The rest is ignored. The tabs show a counter for the car's version and won't add one
+  past the limit. Sending a newer version to an older car raises the limit to 63. If the file has more settings than
+  the version that will read it allows, **Send to car** warns and asks before sending.
 - **159 characters per line at most.** A longer line is cut in two by the car. Sending is blocked until it's fixed.
 - **Default means no line.** Choosing Default removes the setting from the file.
 - **iDrive overrides** are settings that also exist as checkboxes in iDrive's Android Auto menu. A line in the file wins
@@ -221,7 +224,7 @@ msbuild NBT-AA-Installer.sln /m /p:Configuration=Release /p:Platform=x64
 The result is `bin\x64\Release\NBT-AA-Installer.exe` (about 8 MB), with `data\settings.json`, `LICENSE` and
 `THIRD-PARTY-NOTICES.md` copied next to it. Copy the `.exe`, `data\` and the two licence files anywhere to use it.
 
-The solution also builds `NBT-AA-Installer.Tests.exe`, a console program that checks the `nbt-aad.env` rules (15
+The solution also builds `NBT-AA-Installer.Tests.exe`, a console program that checks the `nbt-aad.env` rules (15 or 63
 settings, 159 characters, `#~off`, duplicates, where new lines go), the POSIX `cksum` and SHA-256 code, and that
 `data\settings.json` loads. Run it from the repository folder; it prints `N checks, 0 failed`.
 
@@ -261,7 +264,7 @@ src\SourcePanels      GitHubPanel (the last 20 releases) and LocalPanel (folder)
 src\SettingsBook      the settings tabs, the iDrive overrides lock and the File tab, all views of one EnvFile
 src\SettingControl    one setting's row: a list or a field, the ⚠ marker, the description
 src\SettingsCatalog   reads data\settings.json; checks a value the way the car would
-src\EnvFile           nbt-aad.env as the car reads it: 15 settings, 159 characters, #~off, findings, diff
+src\EnvFile           nbt-aad.env as the car reads it: 15 or 63 settings by version, 159 characters, #~off, findings, diff
 src\PackageSource     where the 6 files come from: LocalSource (folder / zip) and GitHubSource (download, check, cache)
 src\PackageFiles      the 6 files in memory, SHA-256, POSIX cksum, the NBT-AAD-VERSION tag
 src\GitHubReleases    the release list and the [stable] rule

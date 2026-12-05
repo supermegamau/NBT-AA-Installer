@@ -10,6 +10,7 @@
 #include <format>
 #include <fstream>
 #include <sstream>
+#include <thread>
 
 namespace
 {
@@ -189,11 +190,20 @@ bool Deployer::Open()
 {
     Step(std::format("connect to {}:{} as {}", mConnection.host, mConnection.Port(), kCarUser));
     mLog.AddSecret(kCarPassword);
-    mSession = std::make_unique<SshSession>();
     std::string error;
-    if (!mSession->Connect(mConnection.host, mConnection.Port(), error))
+    for (uint8_t attempt = 1; ; ++attempt)
     {
-        return Fail(error);
+        mSession = std::make_unique<SshSession>();  // fresh socket and libssh2 session each time
+        if (mSession->Connect(mConnection.host, mConnection.Port(), error))
+        {
+            break;
+        }
+        if (!mSession->HandshakeFailed() || attempt == kHandshakeAttempts || mCancel)
+        {
+            return Fail(error);
+        }
+        mLog.Write(LogLevel::Warning, std::format("{} (attempt {} of {}): trying again", error, attempt, kHandshakeAttempts));
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
     mLog.Write(LogLevel::Info, "host key " + mSession->HostKeyType() + " " + mSession->HostKeyFingerprint());
     mLog.Write(LogLevel::Info, mSession->NegotiatedMethods());

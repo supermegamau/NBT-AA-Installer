@@ -84,6 +84,7 @@ bool SshSession::Connect(const std::string& host, uint16_t port, std::string& er
     libssh2_session_set_timeout(mSession, kCommandTimeoutMs);
     if (libssh2_session_handshake(mSession, static_cast<libssh2_socket_t>(mSocket)) != 0)
     {
+        mHandshakeFailed = true;
         error = "SSH handshake failed: " + LastError();
         return false;
     }

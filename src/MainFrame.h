@@ -45,7 +45,7 @@ private:
     bool StartRun(const std::string& logPrefix, wxButton* button, std::function<void()> work);
     void CarRunFinished(bool ok, const CarState& state);
     void SetBusy(bool busy, wxButton* running = nullptr);
-    bool CheckEnvBeforeSending(bool needsUnlockCheck);
+    bool CheckEnvBeforeSending(const std::string& targetVersion);  // the NBT-AAD that will read the file: the one sent, or the car's
     EnvPlan MakeEnvPlan() const;
     std::string EnvSummary() const;
     bool AskFromWorker(const std::string& question);

@@ -155,7 +155,7 @@ void MainFrame::OnRefreshReleases()
 void MainFrame::OnSendGitHub()
 {
     const ReleaseInfo* release = mGitHub->Selected();
-    if (!release || !RequireConnect() || !CheckEnvBeforeSending(true))
+    if (!release || !RequireConnect() || !CheckEnvBeforeSending(release->tag))
     {
         return;
     }
@@ -185,7 +185,7 @@ void MainFrame::OnSendLocal()
         wxMessageBox("Choose a folder first.", kTitle, wxOK | wxICON_INFORMATION, this);
         return;
     }
-    if (!RequireConnect() || !CheckEnvBeforeSending(true))
+    if (!RequireConnect())
     {
         return;
     }
@@ -198,6 +198,10 @@ void MainFrame::OnSendLocal()
     if (!source->Collect(files, quiet, never, error) || !files.Complete(missing))
     {
         wxMessageBox(wxString::FromUTF8("Nothing was sent: " + (error.empty() ? missing : error)), kTitle, wxOK | wxICON_WARNING, this);
+        return;
+    }
+    if (!CheckEnvBeforeSending(files.Version()))
+    {
         return;
     }
     const NbtVersion car = NbtVersion::Find(CarVersionText());
@@ -229,7 +233,7 @@ void MainFrame::OnWriteEnv()
         wxMessageBox("The settings are the same as on the car: nothing to write.", kTitle, wxOK | wxICON_INFORMATION, this);
         return;
     }
-    if (!CheckEnvBeforeSending(true) || wxMessageBox(wxString::FromUTF8("Write these changes to nbt-aad.env on the car?\n\n" + EnvSummary() + "\n\nThey apply at the next Start of Android Auto in iDrive."), "Write .env only", wxOK | wxCANCEL | wxICON_QUESTION, this) != wxOK)
+    if (!CheckEnvBeforeSending(CarVersionText()) || wxMessageBox(wxString::FromUTF8("Write these changes to nbt-aad.env on the car?\n\n" + EnvSummary() + "\n\nThey apply at the next Start of Android Auto in iDrive."), "Write .env only", wxOK | wxCANCEL | wxICON_QUESTION, this) != wxOK)
     {
         return;
     }
@@ -344,7 +348,7 @@ void MainFrame::SetBusy(bool busy, wxButton* running)
     mPullLogs->SetLabel(running == mPullLogs ? "Pulling logs..." : "Pull car logs");
 }
 
-bool MainFrame::CheckEnvBeforeSending(bool needsUnlockCheck)
+bool MainFrame::CheckEnvBeforeSending(const std::string& targetVersion)
 {
     mBook->Flush();
     const EnvFile& env = mBook->Env();
@@ -359,13 +363,16 @@ bool MainFrame::CheckEnvBeforeSending(bool needsUnlockCheck)
         wxMessageBox(wxString::FromUTF8(std::format("Line {} of nbt-aad.env is longer than {} characters. The car cuts such lines in two, and the rest can become a broken setting.\n\nShorten it in the File tab. Nothing was sent.", numbers, mCatalog.MaxLineLength())), kTitle, wxOK | wxICON_ERROR, this);
         return false;
     }
-    const std::vector<std::string> ignored = env.IgnoredKeys();
-    if (!ignored.empty() && wxMessageBox(wxString::FromUTF8(std::format("The car passes only the first {} settings to Android Auto. These will be ignored:\n\n{}\n\nSend anyway?", mCatalog.MaxSettings(), JoinList(ignored))), kTitle, wxOK | wxCANCEL | wxICON_WARNING, this) != wxOK)
+    // The limit of the NBT-AAD that will read the file: sending v1.9.122 or later to an older car raises it from 15 to 63.
+    EnvFile target = env;
+    target.SetMaxSettings(mCatalog.MaxSettingsFor(targetVersion));
+    const std::vector<std::string> ignored = target.IgnoredKeys();
+    if (!ignored.empty() && wxMessageBox(wxString::FromUTF8(std::format("NBT-AAD {} passes only the first {} settings to Android Auto. These will be ignored:\n\n{}\n\nSend anyway?", targetVersion.empty() ? std::string("(version unknown)") : targetVersion, target.MaxSettings(), JoinList(ignored))), kTitle, wxOK | wxCANCEL | wxICON_WARNING, this) != wxOK)
     {
         return false;
     }
     const std::vector<std::string> overrides = mBook->ActiveOverrides();
-    if (needsUnlockCheck && !mBook->OverridesUnlocked() && !overrides.empty() && wxMessageBox(wxString::FromUTF8("These lines were typed in the File tab and override iDrive's Android Auto options:\n\n" + JoinList(overrides) + "\n\nA line in nbt-aad.env always wins over the checkbox in iDrive. Send anyway?"), "iDrive overrides", wxOK | wxCANCEL | wxICON_WARNING, this) != wxOK)
+    if (!mBook->OverridesUnlocked() && !overrides.empty() && wxMessageBox(wxString::FromUTF8("These lines were typed in the File tab and override iDrive's Android Auto options:\n\n" + JoinList(overrides) + "\n\nA line in nbt-aad.env always wins over the checkbox in iDrive. Send anyway?"), "iDrive overrides", wxOK | wxCANCEL | wxICON_WARNING, this) != wxOK)
     {
         return false;
     }
@@ -412,6 +419,10 @@ void MainFrame::ShowCar()
 {
     mCarInfo->SetLabel(wxString::FromUTF8(!mCar.valid ? std::string("Not connected: press Connect to read the car before changing anything") : std::format("{}  ·  {}  ·  nbt-aad {}  ·  {}{}", mCar.node, mCar.packaged ? "NBTApps package" : "hand install", mCar.daemonPresent ? CarVersionText() : std::string("not installed"), mCar.running ? "running" : "not running", mCar.daemonBackup || mCar.pluginBackup ? "  ·  .old backup on the car" : "")));
     mGitHub->SetCarDaemon(mCar.valid ? mCar.daemonVersion : std::string(), mCar.valid ? mCar.daemonSize : 0, mCar.daemonSha256);
+    if (mCar.valid)
+    {
+        mBook->SetMaxSettings(mCatalog.MaxSettingsFor(CarVersionText()), "The car's NBT-AAD (" + CarVersionText() + ")");
+    }
     SetBusy(mBusy);
 }
 

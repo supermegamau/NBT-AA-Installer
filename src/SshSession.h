@@ -37,6 +37,7 @@ public:
     SshSession& operator=(const SshSession&) = delete;
 
     bool Connect(const std::string& host, uint16_t port, std::string& error);
+    bool HandshakeFailed() const { return mHandshakeFailed; }  // the car answered, so trying again can help
     bool Login(const std::string& user, const std::string& password, std::string& error);
     std::string AuthMethods(const std::string& user);
     const std::string& AuthUsed() const { return mAuthUsed; }  // which login method worked, for the log
@@ -59,4 +60,5 @@ private:
     _LIBSSH2_SESSION*  mSession = nullptr;
     std::string        mPassword;                  // keyboard-interactive asks for it from a C callback
     std::string        mAuthUsed;
+    bool               mHandshakeFailed = false;
 };

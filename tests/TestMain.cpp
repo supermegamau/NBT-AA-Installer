@@ -28,6 +28,8 @@ namespace
 
     const char* kCatalogJson = R"({
       "maxSettings": 3,
+      "legacyMaxSettings": 2,
+      "legacyBefore": "v1.9.122",
       "maxLineLength": 40,
       "tabs": [ {"id": "common", "label": "Common"}, {"id": "idrive", "label": "iDrive", "locked": true} ],
       "settings": [
@@ -56,7 +58,7 @@ namespace
         Check(has(4, "comment after the value"), "inline comment");
         Check(has(4, "not one of the choices"), "invalid select value");
         Check(has(5, "duplicate"), "duplicate key");
-        Check(has(5, "past the 3th"), "fourth setting ignored with a limit of 3");
+        Check(has(5, "past the first 3"), "fourth setting ignored with a limit of 3");
     }
 
     void TestLimit(const SettingsCatalog& catalog)
@@ -119,6 +121,21 @@ namespace
         Check(catalog.IsAppOnly("NBT_APP") && !catalog.IsAppOnly("NBT_A") && !catalog.IsAppOnly("NBT_UNKNOWN"), "app-only lookup");
     }
 
+    void TestLimitByVersion(const SettingsCatalog& catalog)
+    {
+        // The iDrive app passes 63 settings since v1.9.122, 15 before; the test catalogue scales that to 3 and 2.
+        Check(catalog.MaxSettingsFor("v1.9.122") == 3 && catalog.MaxSettingsFor("v1.9.129") == 3, "new limit from v1.9.122 on");
+        Check(catalog.MaxSettingsFor("v1.9.121-test") == 2 && catalog.MaxSettingsFor("v1.9.58-cluster157 (recognised by SHA-256)") == 2, "old limit before");
+        Check(catalog.MaxSettingsFor("") == 2 && catalog.MaxSettingsFor("unknown version (own build?)") == 2, "no readable version = the old limit");
+        EnvFile env(catalog);
+        env.SetText("NBT_A=1\nNBT_B=2\n");
+        Check(env.CanAdd("NBT_C"), "third setting fits under the new limit");
+        env.SetMaxSettings(2);
+        Check(!env.CanAdd("NBT_C") && env.IgnoredKeys().empty(), "refused under the old limit, nothing ignored yet");
+        env.SetText("NBT_A=1\nNBT_B=2\nNBT_C=x\n");
+        Check(env.IgnoredKeys() == std::vector<std::string>{ "NBT_C" }, "third setting ignored by an old car");
+    }
+
     void TestListing()
     {
         // ls -l of a folder prints names; ls -l of one file prints the path as given (the bug that stopped the first send).
@@ -155,10 +172,13 @@ int main()
     TestOff(catalog);
     TestLongAndDiff(catalog);
     TestValues(catalog);
+    TestLimitByVersion(catalog);
     TestListing();
     TestPackage();
     SettingsCatalog real;
     Check(real.Load("data/settings.json", error) || real.Load("../data/settings.json", error), "data/settings.json loads: " + error);
+    Check(real.MaxSettingsFor("v1.9.122") == 63 && real.MaxSettingsFor("v1.9.121") == 15, "real limits: 63 from v1.9.122, 15 before");
+    Check(real.Find("NBT_HUD_UNICODE") && real.Find("NBT_HUD_UNICODE")->flagUnticked && real.Find("NBT_RADIO_TILE") && !real.Find("NBT_RADIO_TILE")->flagUnticked, "hud-ascii means unticked, radio-tile ticked");
     std::printf("%u checks, %u failed\n", static_cast<uint32_t>(gChecks), static_cast<uint32_t>(gFailures));
     return gFailures == 0 ? 0 : 1;
 }
