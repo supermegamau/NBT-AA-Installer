@@ -3,7 +3,7 @@
 > **Free, unofficial, and used entirely at your own risk.** The author accepts no responsibility for any problem,
 > damage or loss caused by running it. Read the [Disclaimer](#disclaimer) before you use it on a car.
 
-> **Version 0.1.1.** It shows in the window title and at the top of every log.
+> **Version 0.1.2.** It shows in the window title and at the top of every log.
 >
 > **Status (2026-11-24): tested on one NBT Evo** (hand install): Connect, Send to car from GitHub and from a folder,
 > the automatic restore after a failed send, the firewall step and the iDrive restart. Write .env only and Roll back
