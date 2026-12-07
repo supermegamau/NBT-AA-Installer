@@ -67,6 +67,7 @@ struct ReleaseRules
     std::string              repo = "Sq00ky/Supra-iDrive6-Android-Auto";
     std::string              daemonAsset = "nbt-aad";
     std::string              pluginAsset = "Releases.zip";
+    std::string              playerAsset = "kombi-player";   // from v1.9.131 on; older releases have none
     std::string              stableTag = "^v[0-9]+\\.[0-9]+\\.[0-9]+";
     std::vector<std::string> testingMarkers{ "[TESTING]" };
 };

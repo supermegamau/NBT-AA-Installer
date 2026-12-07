@@ -25,11 +25,13 @@ struct NbtVersion
     int32_t Compare(const NbtVersion& other) const;  // <0 older, 0 same, >0 newer
 };
 
-// The six files NBT-AAD consists of, held in memory (about 1.3 MB) from collection until upload.
+// The files NBT-AAD consists of (six, seven since v1.9.131), held in memory (about 2 MB) from collection until upload.
 class PackageFiles
 {
 public:
     static constexpr const char* kDaemonName = "nbt-aad";
+    static constexpr const char* kPlayerName = "kombi-player";   // the cluster / HUD map's player, started from the daemon's folder
+    static constexpr const char* kPlayerSince = "v1.9.131";      // part of every release from then on; older daemons never start it
     static constexpr const char* kPluginNames[] =
     {
         "libNbtAad.so",
@@ -42,6 +44,7 @@ public:
     static bool IsWanted(const std::string& name);
     bool Add(const std::string& name, const std::string& data, const std::string& origin, std::string& error);
     bool Complete(std::string& missing) const;
+    bool NeedsPlayer() const;   // the daemon is v1.9.131 or later
     const PackageFile* Get(const std::string& name) const;
     const std::vector<PackageFile>& Files() const { return mFiles; }
     std::string Version() const;

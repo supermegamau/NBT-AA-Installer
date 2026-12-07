@@ -10,7 +10,7 @@
 #include <filesystem>
 #include <string>
 
-// Where the six files come from: the two install sections differ only here.
+// Where NBT-AAD's files come from: the two install sections differ only here.
 class PackageSource
 {
 public:
@@ -42,7 +42,7 @@ private:
     std::filesystem::path mPath;
 };
 
-// From GitHub: one release's nbt-aad and Releases.zip, downloaded once into downloads\<tag>\.
+// From GitHub: one release's nbt-aad, kombi-player (v1.9.131 on) and Releases.zip, downloaded once into downloads\<tag>\.
 class GitHubSource : public PackageSource
 {
 public:

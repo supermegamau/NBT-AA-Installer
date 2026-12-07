@@ -46,7 +46,7 @@ private:
     std::vector<std::string> DaemonPids();
     bool Stage(const PackageFiles& files, const CarState& state);
     void ClearStaged(const CarState& state);
-    bool Swap(const CarState& state);
+    bool Swap(const PackageFiles& files, const CarState& state);
     void Restore(CarState& state, const std::string& envBefore, bool envExisted);
     bool Verify(const std::string& path, const std::string& data, const CarState& state);
     bool WriteEnv(const EnvPlan& env, CarState& state, const Ask& ask);

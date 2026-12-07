@@ -119,12 +119,14 @@ bool GitHubSource::Collect(PackageFiles& files, RunLog& log, const std::atomic<b
     log.Write(LogLevel::Info, "release notes: " + mRelease.page);
     std::string daemon;
     std::string plugin;
-    if (!Fetch(mRelease.daemon, PackageFiles::kDaemonName, daemon, log, cancel, error) || !Fetch(mRelease.plugin, kReleasesZip, plugin, log, cancel, error))
+    std::string player;
+    const bool hasPlayer = !mRelease.player.url.empty();
+    if (!Fetch(mRelease.daemon, PackageFiles::kDaemonName, daemon, log, cancel, error) || !Fetch(mRelease.plugin, kReleasesZip, plugin, log, cancel, error) || (hasPlayer && !Fetch(mRelease.player, PackageFiles::kPlayerName, player, log, cancel, error)))
     {
         return false;
     }
     Prune();
-    return files.Add(PackageFiles::kDaemonName, daemon, mRelease.tag + "/" + PackageFiles::kDaemonName, error) && AddFromZip(plugin, mRelease.tag + "/" + kReleasesZip, files, log, error);
+    return files.Add(PackageFiles::kDaemonName, daemon, mRelease.tag + "/" + PackageFiles::kDaemonName, error) && (!hasPlayer || files.Add(PackageFiles::kPlayerName, player, mRelease.tag + "/" + PackageFiles::kPlayerName, error)) && AddFromZip(plugin, mRelease.tag + "/" + kReleasesZip, files, log, error);
 }
 
 bool GitHubSource::Fetch(const ReleaseAsset& asset, const std::string& name, std::string& data, RunLog& log, const std::atomic<bool>& cancel, std::string& error)

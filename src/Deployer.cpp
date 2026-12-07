@@ -94,7 +94,7 @@ bool Deployer::Send(PackageSource& source, const EnvPlan& env, bool restart, Car
     {
         mLog.Write(LogLevel::Info, std::format("  {:<22} {:>9} bytes  SHA-256 {}  from {}", file.name, file.data.size(), PackageFiles::Sha256(file.data), file.origin));
     }
-    Pass("all 6 files, version " + (files.Version().empty() ? std::string("unknown (no NBT-AAD-VERSION in nbt-aad)") : files.Version()));
+    Pass(std::format("all {} files, version ", files.Files().size()) + (files.Version().empty() ? std::string("unknown (no NBT-AAD-VERSION in nbt-aad)") : files.Version()));
     if (!Open() || !Probe(state) || Cancelled())
     {
         return Finish(false, "send");
@@ -109,7 +109,7 @@ bool Deployer::Send(PackageSource& source, const EnvPlan& env, bool restart, Car
         return Finish(false, "send");
     }
     // From the swap on, any failure puts the previous version back: the car is never left half updated.
-    if (!Swap(state) || !WriteEnv(env, state, ask) || !Firewall(state))
+    if (!Swap(files, state) || !WriteEnv(env, state, ask) || !Firewall(state))
     {
         PullLogsAfterFailure();
         Restore(state, envBefore, envExisted);
@@ -120,6 +120,9 @@ bool Deployer::Send(PackageSource& source, const EnvPlan& env, bool restart, Car
     state.daemonVersion = files.Version();
     state.daemonSize = files.Get(PackageFiles::kDaemonName)->data.size();
     state.daemonSha256 = PackageFiles::Sha256(files.Get(PackageFiles::kDaemonName)->data);
+    const bool playerSent = files.Get(PackageFiles::kPlayerName) != nullptr;
+    state.playerBackup = playerSent && state.playerPresent;
+    state.playerPresent = state.playerPresent || playerSent;
     state.daemonPresent = true;
     state.daemonBackup = true;
     state.pluginBackup = true;
@@ -150,13 +153,13 @@ bool Deployer::RollBack(bool restart, CarState& state)
     }
     Step("put the .old files back (the current ones become .new)");
     const std::string app = state.appDir;
-    const std::string script = (state.daemonBackup ? std::format("rm -f {0}/nbt-aad.new; mv {0}/nbt-aad {0}/nbt-aad.new; mv {0}/nbt-aad.old {0}/nbt-aad && chmod 755 {0}/nbt-aad", app) : std::string("true")) + " && " + (state.pluginBackup ? std::format("rm -rf /opt/aa/NbtAad.new; mv {0} /opt/aa/NbtAad.new; mv {1} {0}", kPluginDir, kOldPluginDir) : std::string("true"));
+    const std::string script = (state.daemonBackup ? std::format("rm -f {0}/nbt-aad.new; mv {0}/nbt-aad {0}/nbt-aad.new; mv {0}/nbt-aad.old {0}/nbt-aad && chmod 755 {0}/nbt-aad", app) : std::string("true")) + " && " + (state.pluginBackup ? std::format("rm -rf /opt/aa/NbtAad.new; mv {0} /opt/aa/NbtAad.new; mv {1} {0}", kPluginDir, kOldPluginDir) : std::string("true")) + " && " + (state.playerBackup ? std::format("rm -f {0}/kombi-player.new; if [ -e {0}/kombi-player ]; then mv {0}/kombi-player {0}/kombi-player.new; fi; mv {0}/kombi-player.old {0}/kombi-player && chmod 755 {0}/kombi-player", app) : std::string("true"));
     const ExecResult swapped = mShell->Run(script);
     if (!swapped.sent || swapped.exitCode != 0)
     {
         return Finish(Fail("the swap did not finish: check " + app + " and " + kPluginDir + " by hand"), "roll back");
     }
-    Pass("previous files are back; the replaced ones are in nbt-aad.new and /opt/aa/NbtAad.new");
+    Pass(std::format("previous files are back; the replaced ones are in nbt-aad.new{} and /opt/aa/NbtAad.new", state.playerBackup ? ", kombi-player.new" : ""));
     Step("restart");
     restart ? Restart(state) : mLog.Write(LogLevel::Info, "not restarting, as chosen");
     return Finish(true, "roll back");
@@ -265,9 +268,16 @@ bool Deployer::Probe(CarState& state)
     {
         state.dataFiles.push_back(entry.name);
     }
-    const ExecResult backups = mShell->Run(std::format("[ -e {}/nbt-aad.old ] && echo daemon; [ -d {} ] && echo plugin; true", state.appDir, kOldPluginDir));
+    const ExecResult backups = mShell->Run(std::format("[ -e {0}/nbt-aad.old ] && echo daemon; [ -d {1} ] && echo plugin; [ -e {0}/kombi-player ] && echo kp-now; [ -e {0}/kombi-player.old ] && echo kp-old; true", state.appDir, kOldPluginDir));
     state.daemonBackup = backups.output.find("daemon") != std::string::npos;
     state.pluginBackup = backups.output.find("plugin") != std::string::npos;
+    state.playerPresent = backups.output.find("kp-now") != std::string::npos;
+    state.playerBackup = backups.output.find("kp-old") != std::string::npos;
+    const NbtVersion carVersion = NbtVersion::Find(state.daemonVersion);
+    if (state.daemonPresent && carVersion.valid && carVersion.Compare(NbtVersion::Find(PackageFiles::kPlayerSince)) >= 0 && !state.playerPresent)
+    {
+        mLog.Write(LogLevel::Warning, std::format("no kombi-player next to nbt-aad: NBT-AAD {} and later need it for the cluster map (Send to car adds it)", PackageFiles::kPlayerSince));
+    }
     const DirListing pluginFiles(mShell->Run(std::string("ls -l ") + kPluginDir).output);
     state.pluginComplete = std::all_of(std::begin(PackageFiles::kPluginNames), std::end(PackageFiles::kPluginNames), [&pluginFiles](const char* name) { return pluginFiles.Find(name) && pluginFiles.Find(name)->size > 0; });
     mLog.Write(state.pluginComplete ? LogLevel::Info : LogLevel::Warning, state.pluginComplete ? std::string("plugin folder complete (5 files)") : std::string("plugin folder incomplete: iDrive shows no Android Auto after a restart until it is fixed (Send to car or Roll back)"));
@@ -319,7 +329,7 @@ bool Deployer::Stage(const PackageFiles& files, const CarState& state)
 {
     // Next to the current files, so the car keeps its working version until every new file has checked out.
     Step("upload the new files next to the current ones and check them");
-    const ExecResult cleared = mShell->Run(std::format("mkdir -p {0} /opt/aa && rm -f {0}/nbt-aad.staged && rm -rf {1} && mkdir -p {1}", state.appDir, kStagedPluginDir));
+    const ExecResult cleared = mShell->Run(std::format("mkdir -p {0} /opt/aa && rm -f {0}/nbt-aad.staged {0}/kombi-player.staged && rm -rf {1} && mkdir -p {1}", state.appDir, kStagedPluginDir));
     if (!cleared.sent || cleared.exitCode != 0)
     {
         return Fail("could not prepare the staging folder");
@@ -330,25 +340,25 @@ bool Deployer::Stage(const PackageFiles& files, const CarState& state)
         {
             return false;
         }
-        const bool daemon = file.name == PackageFiles::kDaemonName;
-        const std::string path = daemon ? state.appDir + "/nbt-aad.staged" : std::string(kStagedPluginDir) + "/" + file.name;
+        const bool program = file.name == PackageFiles::kDaemonName || file.name == PackageFiles::kPlayerName;  // both live in the app folder
+        const std::string path = program ? state.appDir + "/" + file.name + ".staged" : std::string(kStagedPluginDir) + "/" + file.name;
         const ExecResult sent = mShell->Upload(path, file.data);
-        const ExecResult mode = mShell->Run(std::format("chmod {} {}", daemon ? "755" : "644", path));
+        const ExecResult mode = mShell->Run(std::format("chmod {} {}", program ? "755" : "644", path));
         if (!sent.sent || sent.exitCode != 0 || mode.exitCode != 0 || !Verify(path, file.data, state))
         {
             return Fail("upload of " + file.name + " failed");
         }
     }
-    Pass("all 6 files uploaded and checked");
+    Pass(std::format("all {} files uploaded and checked", files.Files().size()));
     return true;
 }
 
 void Deployer::ClearStaged(const CarState& state)
 {
-    mShell->Run(std::format("rm -f {}/nbt-aad.staged; rm -rf {}", state.appDir, kStagedPluginDir));
+    mShell->Run(std::format("rm -f {0}/nbt-aad.staged {0}/kombi-player.staged; rm -rf {1}", state.appDir, kStagedPluginDir));
 }
 
-bool Deployer::Swap(const CarState& state)
+bool Deployer::Swap(const PackageFiles& files, const CarState& state)
 {
     Step("swap: the current files become .old, the new ones take their place");
     const bool unfinished = !state.pluginComplete && (state.daemonBackup || state.pluginBackup);
@@ -358,8 +368,11 @@ bool Deployer::Swap(const CarState& state)
         Warn("the plugin folder is incomplete (an earlier send did not finish): the .old files from before it are kept");
     }
     const std::string script = unfinished ? std::format("rm -f {0}/nbt-aad && rm -rf {1} && mv {0}/nbt-aad.staged {0}/nbt-aad && mv {2} {1}", state.appDir, kPluginDir, kStagedPluginDir) : std::format("rm -f {0}/nbt-aad.old && rm -rf {3} && if [ -e {0}/nbt-aad ]; then mv {0}/nbt-aad {0}/nbt-aad.old; fi && if [ -d {1} ]; then mv {1} {3}; fi && mv {0}/nbt-aad.staged {0}/nbt-aad && mv {2} {1}", state.appDir, kPluginDir, kStagedPluginDir, kOldPluginDir);
-    const ExecResult result = mShell->Run(script);
-    return result.sent && result.exitCode == 0 ? (Pass(std::format("new files in place; the previous version is in {}/nbt-aad.old and {}", state.appDir, kOldPluginDir)), true) : Fail("the swap did not finish");
+    // Sending a version without kombi-player leaves the car's player alone but drops its .old, which would belong to another version.
+    const bool player = files.Get(PackageFiles::kPlayerName) != nullptr;
+    const std::string playerScript = !player ? (unfinished ? std::string("true") : std::format("rm -f {0}/kombi-player.old", state.appDir)) : unfinished ? std::format("rm -f {0}/kombi-player && mv {0}/kombi-player.staged {0}/kombi-player", state.appDir) : std::format("rm -f {0}/kombi-player.old && if [ -e {0}/kombi-player ]; then mv {0}/kombi-player {0}/kombi-player.old; fi && mv {0}/kombi-player.staged {0}/kombi-player", state.appDir);
+    const ExecResult result = mShell->Run(script + " && " + playerScript);
+    return result.sent && result.exitCode == 0 ? (Pass(std::format("new files in place; the previous version is in .old files ({}/nbt-aad.old{}, {})", state.appDir, player && state.playerPresent ? ", kombi-player.old" : "", kOldPluginDir)), true) : Fail("the swap did not finish");
 }
 
 void Deployer::Restore(CarState& state, const std::string& envBefore, bool envExisted)
@@ -370,7 +383,8 @@ void Deployer::Restore(CarState& state, const std::string& envBefore, bool envEx
     {
         Warn("this was the first install, so there is no previous version: the new files stay");
     }
-    const ExecResult files = mShell->Run(std::format("if [ -e {0}/nbt-aad.old ]; then rm -f {0}/nbt-aad && mv {0}/nbt-aad.old {0}/nbt-aad; fi && if [ -d {2} ]; then rm -rf {1} && mv {2} {1}; fi; rm -f {0}/nbt-aad.staged; rm -rf {3}", state.appDir, kPluginDir, kOldPluginDir, kStagedPluginDir));
+    // The swap left a kombi-player.old only when this send replaced the player, so it is safe to put back here.
+    const ExecResult files = mShell->Run(std::format("if [ -e {0}/nbt-aad.old ]; then rm -f {0}/nbt-aad && mv {0}/nbt-aad.old {0}/nbt-aad; fi && if [ -d {2} ]; then rm -rf {1} && mv {2} {1}; fi && if [ -e {0}/kombi-player.old ]; then rm -f {0}/kombi-player && mv {0}/kombi-player.old {0}/kombi-player; fi; rm -f {0}/nbt-aad.staged {0}/kombi-player.staged; rm -rf {3}", state.appDir, kPluginDir, kOldPluginDir, kStagedPluginDir));
     bool restored = files.sent && files.exitCode == 0;
     if (state.envText != envBefore || state.envExists != envExisted)
     {

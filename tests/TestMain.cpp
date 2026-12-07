@@ -160,6 +160,32 @@ namespace
         std::string missing;
         Check(!files.Complete(missing) && missing.find("libNbtAad.so missing") != std::string::npos, "missing plugin files named");
     }
+
+    void TestPlayer()
+    {
+        // kombi-player (the cluster map) ships with every release from v1.9.131 on; older daemons never start it.
+        Check(PackageFiles::IsWanted("kombi-player"), "kombi-player collected");
+        const auto package = [](const std::string& version)
+        {
+            PackageFiles files;
+            std::string error;
+            files.Add("nbt-aad", "ELF NBT-AAD-VERSION=" + version + "\n", "test", error);
+            for (const char* name : PackageFiles::kPluginNames)
+            {
+                files.Add(name, "x", "test", error);
+            }
+            return files;
+        };
+        std::string missing;
+        PackageFiles older = package("v1.9.130");
+        Check(!older.NeedsPlayer() && older.Complete(missing), "v1.9.130 is complete without it");
+        PackageFiles newer = package("v1.9.131");
+        Check(newer.NeedsPlayer() && !newer.Complete(missing) && missing.find("kombi-player missing") != std::string::npos, "v1.9.131 refused without it");
+        std::string error;
+        newer.Add("kombi-player", "p", "test", error);
+        Check(newer.Complete(missing) && newer.Files().size() == 7, "seven files with it");
+        Check(!package("").NeedsPlayer(), "no readable version: not required");
+    }
 }
 
 int main()
@@ -175,6 +201,7 @@ int main()
     TestLimitByVersion(catalog);
     TestListing();
     TestPackage();
+    TestPlayer();
     SettingsCatalog real;
     Check(real.Load("data/settings.json", error) || real.Load("../data/settings.json", error), "data/settings.json loads: " + error);
     Check(real.MaxSettingsFor("v1.9.122") == 63 && real.MaxSettingsFor("v1.9.121") == 15, "real limits: 63 from v1.9.122, 15 before");

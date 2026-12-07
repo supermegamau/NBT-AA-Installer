@@ -119,7 +119,7 @@ LocalPanel::LocalPanel(wxWindow* parent, std::function<void()> send) : wxPanel(p
     mInfo = new wxStaticText(this, wxID_ANY, wxEmptyString);
     mFolder->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { ChooseFolder(); });
     mSend->Bind(wxEVT_BUTTON, [send](wxCommandEvent&) { send(); });
-    auto* hint = new wxStaticText(this, wxID_ANY, "Your own build, or files downloaded by hand. The files may sit in subfolders or inside a Releases.zip.");
+    auto* hint = new wxStaticText(this, wxID_ANY, "Your own build, or files downloaded by hand: nbt-aad, kombi-player (v1.9.131 and later) and the plugin files. They may sit in subfolders or inside a Releases.zip.");
     hint->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
     hint->Wrap(FromDIP(420));
 
@@ -180,7 +180,7 @@ void LocalPanel::Inspect()
     std::string missing;
     const std::atomic<bool> never{ false };
     const bool ok = LocalSource(std::filesystem::path(wxString::FromUTF8(Path()).ToStdWstring())).Collect(files, quiet, never, error) && files.Complete(missing);
-    mInfo->SetLabel(wxString::FromUTF8(ok ? "✔ all 6 files, " + (files.Version().empty() ? std::string("version unknown") : files.Version()) : "⚠ " + (error.empty() ? missing : error)));
+    mInfo->SetLabel(wxString::FromUTF8(ok ? std::format("✔ all {} files, ", files.Files().size()) + (files.Version().empty() ? std::string("version unknown") : files.Version()) : "⚠ " + (error.empty() ? missing : error)));
     mInfo->SetForegroundColour(ok ? wxColour(0x16, 0xA3, 0x4A) : wxColour(0xD9, 0x77, 0x06));
     mInfo->Wrap(FromDIP(330));
     Layout();

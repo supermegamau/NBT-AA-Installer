@@ -148,6 +148,7 @@ bool SettingsCatalog::LoadText(const std::string& json, std::string& error)
             mReleases.repo = releases.value("repo", mReleases.repo);
             mReleases.daemonAsset = releases.value("daemonAsset", mReleases.daemonAsset);
             mReleases.pluginAsset = releases.value("pluginAsset", mReleases.pluginAsset);
+            mReleases.playerAsset = releases.value("playerAsset", mReleases.playerAsset);
             mReleases.stableTag = releases.value("stableTag", mReleases.stableTag);
             mReleases.testingMarkers = releases.value("testingMarkers", mReleases.testingMarkers);
         }

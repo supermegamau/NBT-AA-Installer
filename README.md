@@ -38,12 +38,15 @@ include NBT-AAD itself. Releases are downloaded from NBT-AAD's official releases
      installed. The newest stable one is selected for you.
    - **From this PC**: press **Folder…** and pick the folder. It must hold `nbt-aad` and the 5 plugin files
      (`libNbtAad.so`, `NbtAad.manifest`, `NbtAad.xml`, `NbtAad_ALL_Texts.zip`, `NbtAad_ALL_Images.zip`), loose or in
-     subfolders up to 3 levels deep; a `Releases.zip` with the plugin files inside the folder is fine too.
+     subfolders up to 3 levels deep; a `Releases.zip` with the plugin files inside the folder is fine too. From
+     NBT-AAD v1.9.131 on it must also hold `kombi-player`, the program that draws the Android Auto map in the
+     instrument cluster and HUD; the tool refuses a v1.9.131+ folder without it.
 5. Set the options you want in the tabs (Common, Features, Advanced, iDrive overrides, File). Anything left on
    **Default** isn't written to the file.
 6. Press **Send to car** in the section you chose. The tool asks for confirmation, then uploads the new files next to
-   the current ones and checks them, stops Android Auto, swaps them in (the current files become `.old`), writes the
-   settings, sets up the firewall rule (`nbt-aad --pf-install`) and, if **Restart iDrive** is ticked, restarts iDrive.
+   the current ones and checks them (`nbt-aad`, `kombi-player` from v1.9.131 on, and the plugin), stops Android Auto,
+   swaps them in (the current files become `.old`), writes the settings, sets up the firewall rule
+   (`nbt-aad --pf-install`) and, if **Restart iDrive** is ticked, restarts iDrive.
    **If anything fails, the car is never left half updated**: before the swap nothing has changed, and after it the
    previous version and settings are put back from the `.old` files automatically.
 
@@ -265,8 +268,8 @@ src\SettingsBook      the settings tabs, the iDrive overrides lock and the File 
 src\SettingControl    one setting's row: a list or a field, the ⚠ marker, the description
 src\SettingsCatalog   reads data\settings.json; checks a value the way the car would
 src\EnvFile           nbt-aad.env as the car reads it: 15 or 63 settings by version, 159 characters, #~off, findings, diff
-src\PackageSource     where the 6 files come from: LocalSource (folder / zip) and GitHubSource (download, check, cache)
-src\PackageFiles      the 6 files in memory, SHA-256, POSIX cksum, the NBT-AAD-VERSION tag
+src\PackageSource     where the files come from: LocalSource (folder / zip) and GitHubSource (download, check, cache)
+src\PackageFiles      the 6 files (7 with kombi-player) in memory, SHA-256, POSIX cksum, the NBT-AAD-VERSION tag
 src\GitHubReleases    the release list and the [stable] rule
 src\HttpClient        HTTPS GET through WinHTTP
 src\ZipReader         reading zips with wxWidgets' zip stream

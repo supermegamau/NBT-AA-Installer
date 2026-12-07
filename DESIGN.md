@@ -229,6 +229,10 @@ References are paths in the [Supra-iDrive6-Android-Auto](https://github.com/Sq00
 | data dir (iDrive checkbox flag files) | `/var/opt/aa` | `/var/opt/nbtapp/data/com.github.sq00ky.android-auto` |
 | conf dir (`nbt-aad.env`, `pf.bak`) | `/opt/aa` | the data dir |
 
+`kombi-player` (NBT-AAD v1.9.131 and later, the cluster / HUD map's player) sits in the app dir next to `nbt-aad`: the
+daemon starts it from its own folder (`nbt::appFile("kombi-player")`, `src/cluster/video/bridge.cpp:210`) and only while
+the iDrive setting Cluster map profile isn't Off. Without it everything else works but there is no cluster map.
+
 Detection: an executable `nbt-aad` in the package app dir means a package install. The plugin folder is the same for
 both: `/opt/hmi/ID5/data/ro/Plugins/NbtAad/`, with the 5 files `libNbtAad.so`, `NbtAad.manifest`, `NbtAad.xml`,
 `NbtAad_ALL_Texts.zip`, `NbtAad_ALL_Images.zip`.
@@ -307,7 +311,8 @@ settings tabs, and log to the **same log panel**.
   `GET https://api.github.com/repos/<repo>/releases?per_page=50`, headers `User-Agent: NBT-AA-Installer` and
   `Accept: application/vnd.github+json`. No login. GitHub allows 60 unauthenticated requests per hour per IP, so the
   list is fetched once at start and on **Refresh**, never in a loop. The repo name is in the settings JSON.
-- **Files used from a release**: `nbt-aad` and `Releases.zip` (the 5 plugin files). Ignored: the `.nbtpkg` and
+- **Files used from a release**: `nbt-aad`, `Releases.zip` (the 5 plugin files) and, from v1.9.131 on, `kombi-player`
+  (asset name `playerAsset` in the JSON; a release without it is still listed). Ignored: the `.nbtpkg` and
   `nbtpkg-record.json` (the NBTApps package and its record) and `pf_aa` in old releases (the firewall is built into the
   daemon now). A release missing either file is skipped.
 - **A list of the last 20 releases** (owner's decision, 2026-11-20, raised from 10 the same day; it replaces "send the latest" and the Stable only
@@ -346,7 +351,8 @@ settings tabs, and log to the **same log panel**.
 - A path field with a **Folder…** button. The last folder is remembered in the `.ini`, and the version found in it is
   shown next to the field. **Folder only** (owner's decision, 2026-11-20): the earlier **Zip…** button, which took a
   zip file as the source, was removed.
-- **What it accepts**: a folder holding `nbt-aad` and the 5 plugin files, at any depth (up to 3 levels), and also a
+- **What it accepts**: a folder holding `nbt-aad`, the 5 plugin files and, when `nbt-aad` is v1.9.131 or later,
+  `kombi-player` (refused without it; not needed for older or untagged builds), at any depth (up to 3 levels), and also a
   `Releases.zip` with the plugin files inside the folder. So all of these work: your build output folder, a folder laid
   out like the USB stick in the install guide (`nbt-aad` + `Releases\`), or a downloaded `Releases.zip` next to
   `nbt-aad`. A path that isn't a folder is refused with a message.
@@ -413,6 +419,7 @@ local version with the car's.
     "repo": "Sq00ky/Supra-iDrive6-Android-Auto",
     "daemonAsset": "nbt-aad",
     "pluginAsset": "Releases.zip",
+    "playerAsset": "kombi-player",
     "stableTag": "^v[0-9]+\\.[0-9]+\\.[0-9]+",
     "testingMarkers": ["[TESTING]"]
   },
@@ -449,7 +456,7 @@ local version with the car's.
 | `releases` | The From GitHub source: repo, asset names, and the stable rule (tag regex, name markers) ([section 7.1](#71-from-github)) |
 
 **App-only settings** (read by the iDrive app, not the daemon): `NBT_MENU_RETURN`, `NBT_AA_CAMERA_CTX`,
-`NBT_AA_WARN_IGNORE`, `NBT_AA_HOLD`, `NBT_AA_HIDE_ON_KEY`, `NBT_AA_CAR_ASIDE`, `NBT_SETTINGS_RESTART`. This list comes
+`NBT_AA_WARN_IGNORE`, `NBT_AA_CAR_KEEP`, `NBT_AA_HOLD`, `NBT_AA_HIDE_ON_KEY`, `NBT_AA_CAR_ASIDE`, `NBT_SETTINGS_RESTART`. This list comes
 from a grep of `milestone-7/rhmiapp`, so check it again when generating. `NBT_NO_LOG` and `NBT_RAM_LOG` are read by
 **both** and count normally.
 
@@ -462,6 +469,9 @@ files in the data dir):
 | `NBT_KOMBI_NAV_APPROACH` (+ `NBT_KOMBI_NAV_APPROACH_MI`) | Show directions at any distance | `kombi-nav-anydist` |
 | `NBT_CLUSTER` | HUD profiles (J29, 6WA, 6WA F15, 6WA F30; the daemon rejects 6WB) | `cluster` (holds the word); **missing from manifest.json** |
 | `NBT_KOMBI_MEDIA` | Song title in gauge cluster | `kombi-media` |
+| `NBT_KOMBI_CLOCK` | Day and time when no song plays (Cluster panel page) | `kombi-clock` |
+| `NBT_KOMBI_CARD` | Media card instead of map (needs Cluster map profile) | `kombi-card` |
+| `NBT_KOMBI_CARD_STYLE` | Media card style (the file means Square art) | `kombi-card-square` |
 | `NBT_HUD_UNICODE` | Extended character set in HUD (**file means unticked**: `flagUnticked`) | `hud-ascii` |
 | `NBT_NO_LOG` | Disable logging (performance test) | `no-log` |
 | `NBT_SPEECH_BT` | Prompts on car radio (BT, beta) | `speech-bt` |
@@ -476,7 +486,10 @@ files in the data dir):
 | `NBT_RADIO_TILE` | Show iDrive radio in Android Auto | `radio-tile` |
 | `NBT_CP_COMPAT` (+ `NBT_CP_YIELD`, `NBT_CP_PURGE`, `NBT_CP_WINGRP`) | CarPlay compatibility | `carplay-compat` |
 
-Updated 2026-12-05 to NBT-AAD v1.9.129 (`origin/main` 4ba42ec). `NBT_HUD_CYRILLIC` is env-only now (Advanced): the
+Updated 2026-12-07 to NBT-AAD v1.9.132 (`origin/main` 83f2057). Not in the tab: **Cluster map profile** (v1.9.131),
+stored as a word in the data dir's `kombi-video` file, which wins over any env line (`src/cluster/video_settings.hpp`),
+so there is nothing for the installer to override. iDrive's Settings page was split into submenus in v1.9.132; the
+row texts did not change. `NBT_HUD_CYRILLIC` is env-only now (Advanced): the
 `hud-cyrillic` box is gone, but the daemon still reads the line to keep Cyrillic when the HUD is ASCII-only.
 
 Checkboxes with no `.env` equivalent, which are not shown: Start automatically, Save logs to USB, MENU key opens iDrive,
@@ -768,8 +781,10 @@ Still open:
 
 ## 16. As built (2026-11-20)
 
-- **Settings list**: `data\settings.json` had 163 settings at first. Since the 2026-12-05 update to NBT-AAD v1.9.129 it
-  has 184 (Common 28, Features 27, iDrive overrides 22, Advanced 107): new `NBT_HUD_UNICODE`, `NBT_BROWSER_ENT`,
+- **Settings list**: `data\settings.json` had 163 settings at first. Since the 2026-12-07 update to NBT-AAD v1.9.132 it
+  has 193 (Common 29, Features 28, iDrive overrides 25, Advanced 111): new `NBT_KOMBI_CLOCK`, `NBT_KOMBI_CLOCK_24H`,
+  `NBT_KOMBI_CARD`, `NBT_KOMBI_CARD_STYLE`, `NBT_CARD_FONTS`, `NBT_KOMBI_PIP_ARROW`, `NBT_PIP_MAP_DPI`,
+  `NBT_KOMBI_LIST_RTL_CHARS` and the app-only `NBT_AA_CAR_KEEP`. The 2026-12-05 update to v1.9.129 (184) added `NBT_HUD_UNICODE`, `NBT_BROWSER_ENT`,
   `NBT_RADIO_TILE`, `NBT_KOMBI_LIST` (+ `_SHOW_MS`, `_SHOW_ON_TRACK`), `NBT_KOMBI_BIDI`, `NBT_PF_AUTO`, `NBT_USB_LOG_KEEP`,
   `NBT_USB_OFFER`, `NBT_WIFI_JOIN_WAIT_S`, `NBT_VIN`, `NBT_BROWSER_ENT_EP`, `NBT_BT_ADDR`, `NBT_MFL_WHEEL_FALLBACK` /
   `_INVERT`, `NBT_HUD_STREET_MAX`; `NBT_HUD_CYRILLIC` moved to Advanced; `NBT_CLUSTER` gained `6wa-f15` / `6wa-f30`,
@@ -804,6 +819,12 @@ Still open:
 - **One button to reach the car** (owner's decision, 2026-11-20): Find car and Connect were redundant, so Connect does
   both. It tries Host first (fast, and the only way to pick the proxy by hand); if that fails or Host is empty, it runs
   `CarFinder`, puts the address it found in Host, and connects there. Host now starts empty.
+- **kombi-player** (2026-12-07 update, NBT-AAD v1.9.131 / PR #232): the cluster and HUD map's player ships with every
+  release from v1.9.131 on and must sit next to `nbt-aad`. Send to car downloads it (GitHub) or requires it (folder)
+  for v1.9.131+, stages it as `kombi-player.staged` (755), and swaps it like the daemon: the current one becomes
+  `kombi-player.old`, restored if anything fails after the swap; Roll back puts it back with the daemon. Sending a
+  version without a player leaves the car's player in place (older daemons never start it) and deletes its `.old`,
+  which would belong to another version. Connect warns when a v1.9.131+ daemon has no player next to it.
 - **63 settings since NBT-AAD v1.9.122** (2026-12-05 update): the limit is no longer one number. `settings.json` carries
   `maxSettings` 63 plus `legacyMaxSettings` 15 / `legacyBefore` v1.9.122; the tabs' counter, refusals and File tab
   markers use the connected car's version, Send to car checks against the version being sent, Write .env only against
@@ -845,7 +866,7 @@ Still open:
   the File tab (no separate `SettingsTab` / `IdriveTab` / `FileTab` classes), `CarShell` replaces `CarCommands`, and
   `Deployer` also does what `CarProbe` was meant to (Connect). `PackageSource` is the abstract base of `LocalSource`
   and `GitHubSource`.
-- **Tests** (`tests\NBT-AA-Installer.Tests.vcxproj`, 56 checks): env parsing, the 63 / 15 and 159 rules (by version), where new lines go,
+- **Tests** (`tests\NBT-AA-Installer.Tests.vcxproj`, 61 checks): env parsing, the 63 / 15 and 159 rules (by version), where new lines go,
   `#~off`, duplicates, the diff with secrets masked, value checks, POSIX cksum, SHA-256, the version tag.
 - **Tested without a car**: the GitHub list (10 releases, `[stable]` marks match section 7.1), downloading v1.9.112 with
   size and SHA-256 checked, a nested `Releases.zip` inside a zip (the zip source was removed later), the File tab markers, the ⚠ on an invalid value, and

@@ -27,7 +27,7 @@ int32_t NbtVersion::Compare(const NbtVersion& other) const
 
 bool PackageFiles::IsWanted(const std::string& name)
 {
-    return name == kDaemonName || std::any_of(std::begin(kPluginNames), std::end(kPluginNames), [&name](const char* plugin) { return name == plugin; });
+    return name == kDaemonName || name == kPlayerName || std::any_of(std::begin(kPluginNames), std::end(kPluginNames), [&name](const char* plugin) { return name == plugin; });
 }
 
 bool PackageFiles::Add(const std::string& name, const std::string& data, const std::string& origin, std::string& error)
@@ -54,7 +54,18 @@ bool PackageFiles::Complete(std::string& missing) const
         const PackageFile* file = Get(name);
         missing += !file ? std::string(missing.empty() ? "" : ", ") + name + " missing" : file->data.empty() ? std::string(missing.empty() ? "" : ", ") + name + " is empty" : std::string();
     }
+    const PackageFile* player = Get(kPlayerName);
+    if (NeedsPlayer() && (!player || player->data.empty()))
+    {
+        missing += std::format("{}{} {} (NBT-AAD {} and later need it for the cluster map)", missing.empty() ? "" : ", ", kPlayerName, player ? "is empty" : "missing", kPlayerSince);
+    }
     return missing.empty();
+}
+
+bool PackageFiles::NeedsPlayer() const
+{
+    const NbtVersion version = NbtVersion::Find(Version());
+    return version.valid && version.Compare(NbtVersion::Find(kPlayerSince)) >= 0;
 }
 
 const PackageFile* PackageFiles::Get(const std::string& name) const

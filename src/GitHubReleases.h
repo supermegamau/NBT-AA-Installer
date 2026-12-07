@@ -27,6 +27,7 @@ struct ReleaseInfo
     bool         stable = false;
     ReleaseAsset daemon;
     ReleaseAsset plugin;
+    ReleaseAsset player;      // empty url before v1.9.131
 
     std::string Date() const { return published.substr(0, 10); }
 };

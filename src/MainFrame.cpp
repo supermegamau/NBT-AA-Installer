@@ -256,7 +256,7 @@ void MainFrame::OnRollBack()
         wxMessageBox("There are no .old files on the car to go back to.", kTitle, wxOK | wxICON_INFORMATION, this);
         return;
     }
-    if (wxMessageBox(std::format("Put back the previous version kept as .old ({}{})? The current files are kept as .new.{}", mCar.daemonBackup ? "nbt-aad" : "", mCar.pluginBackup ? (mCar.daemonBackup ? " and the plugin" : "the plugin") : "", mRestart->IsChecked() ? "\n\niDrive restarts afterwards." : ""), "Roll back", wxOK | wxCANCEL | wxICON_WARNING, this) != wxOK)
+    if (wxMessageBox(std::format("Put back the previous version kept as .old ({}{})? The current files are kept as .new.{}", mCar.daemonBackup ? (mCar.playerBackup ? "nbt-aad, kombi-player" : "nbt-aad") : "", mCar.pluginBackup ? (mCar.daemonBackup ? " and the plugin" : "the plugin") : "", mRestart->IsChecked() ? "\n\niDrive restarts afterwards." : ""), "Roll back", wxOK | wxCANCEL | wxICON_WARNING, this) != wxOK)
     {
         return;
     }

@@ -55,7 +55,7 @@ bool GitHubReleases::Fetch(const ReleaseRules& rules, RunLog& log, const std::at
         std::vector<ReleaseInfo> releases;
         for (const nlohmann::json& item : nlohmann::json::parse(answer.body))
         {
-            ReleaseInfo release{ item.value("tag_name", std::string()), item.value("name", std::string()), item.value("published_at", std::string()), item.value("html_url", std::string()), item.value("prerelease", false), false, FindAsset(item, rules.daemonAsset), FindAsset(item, rules.pluginAsset) };
+            ReleaseInfo release{ item.value("tag_name", std::string()), item.value("name", std::string()), item.value("published_at", std::string()), item.value("html_url", std::string()), item.value("prerelease", false), false, FindAsset(item, rules.daemonAsset), FindAsset(item, rules.pluginAsset), FindAsset(item, rules.playerAsset) };
             release.name = release.name.empty() ? release.tag : release.name;
             release.stable = IsStable(release, rules);
             if (item.value("draft", false) || release.daemon.url.empty() || release.plugin.url.empty())

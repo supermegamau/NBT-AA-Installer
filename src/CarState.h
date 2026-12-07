@@ -26,6 +26,8 @@ struct CarState
     std::vector<std::string> dataFiles;       // the iDrive checkboxes are files here
     bool                     daemonBackup = false;
     bool                     pluginBackup = false;
+    bool                     playerPresent = false;   // kombi-player next to nbt-aad (v1.9.131 on: the cluster map)
+    bool                     playerBackup = false;
     bool                     pluginComplete = false;  // all 5 files: false after a send that stopped half way, which must not overwrite .old
     std::string              cksumTool;       // empty = upload checked by size only
     std::string              restartTool;     // OnOffDSICommander; empty = ask for a reboot instead
