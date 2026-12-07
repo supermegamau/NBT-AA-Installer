@@ -12,6 +12,8 @@
 A Windows tool that installs or updates [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) (wireless
 Android Auto for BMW / Toyota NBT Evo, iDrive 6 head units) over SSH, with no USB stick, and edits its settings file.
 
+![NBT-AA-Installer 0.1.2 before Connect: the NBT-AAD releases from GitHub, the folder source, the settings tabs and the log](docs/screenshot.png)
+
 - **Send NBT-AAD to the car** from either of two places:
   - **From GitHub**: pick one of the last 20 releases on NBT-AAD's releases page. Stable releases are marked
     `[stable]`.
